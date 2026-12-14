@@ -1,10 +1,19 @@
-# 🎤 Voice-Controlled Excel Assistant
+# <img src="static/voicexcel.svg" width="38" alt=""> VoiceXcel
 
-> **AI-Powered Voice Interface for Microsoft Excel Operations**
+Edit an Excel workbook with spoken or typed commands. VoiceXcel previews the active sheet and shows a history of commands.
 
-A modern web application that allows users to interact with Microsoft Excel using natural voice commands. Built with Python, Flask, and advanced NLP capabilities.
+## Save commands to a workbook
 
-![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
+1. Open the app in Chrome or Edge on localhost or HTTPS.
+2. Choose **Open & edit original (.xlsx)**, select a workbook and grant write access. Keep a backup because commands can overwrite the selected file. Close the file in Excel while editing.
+3. Type or say `Set cell B2 to 100`, then `Read cell B2`. Check the preview and the save confirmation.
+4. After a refresh, reopen the original to resume direct saving. If direct saving stops, use **Download Excel** to keep your latest edits.
+
+To leave the original untouched, use **Browse** or drag a file into the upload area. Commands update a server copy. Select **Download Excel** before ending the session. CSV imports are converted to Excel. Convert legacy `.xls` files to `.xlsx` before uploading.
+
+Both modes send your workbook to the Flask server. Use a trusted server and avoid sensitive files. Uploaded files can remain on disk after a session ends.
+
+![Python](https://img.shields.io/badge/Python-3.11-blue.svg)
 ![Flask](https://img.shields.io/badge/Flask-3.0-green.svg)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
@@ -40,7 +49,7 @@ A modern web application that allows users to interact with Microsoft Excel usin
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Python 3.8 or higher
+- Python 3.11 recommended for the pinned dependencies
 - pip (Python package manager)
 - Modern web browser (Chrome or Edge recommended for voice features)
 - Microphone for voice input
@@ -49,7 +58,8 @@ A modern web application that allows users to interact with Microsoft Excel usin
 
 1. **Clone or navigate to the project directory:**
    ```bash
-   cd /path/to/voice-excel
+   git clone https://github.com/RAMU098/Voice-controlled-excel-assistant-using-AI.git
+   cd Voice-controlled-excel-assistant-using-AI
    ```
 
 2. **Create a virtual environment (recommended):**
@@ -176,7 +186,7 @@ voice-excel/
 
 ### Software Requirements
 - Operating System: Windows 10+, macOS, or Linux
-- Python 3.8+
+- Python 3.11 recommended
 - Modern web browser (Chrome/Edge recommended)
 - Microphone for voice input
 

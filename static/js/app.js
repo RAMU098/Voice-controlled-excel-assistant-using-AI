@@ -3,6 +3,15 @@
  * Frontend JavaScript Application
  */
 
+// Older cached pages may lack the favicon link.
+if (!document.querySelector('link[rel~="icon"]')) {
+    const icon = document.createElement('link');
+    icon.rel = 'icon';
+    icon.type = 'image/svg+xml';
+    icon.href = '/static/voicexcel.svg';
+    document.head.appendChild(icon);
+}
+
 class VoiceExcelApp {
     constructor() {
         this.sessionId = null;
@@ -22,8 +31,8 @@ class VoiceExcelApp {
         await this.createSession();
         this.initElements();
         this.initSpeechRecognition();
+        await this.updatePreview();
         this.initEventListeners();
-        this.updatePreview();
     }
     
     initElements() {
@@ -45,6 +54,14 @@ class VoiceExcelApp {
         this.uploadArea = document.getElementById('uploadArea');
         this.uploadContent = document.getElementById('uploadContent');
         this.fileInput = document.getElementById('fileInput');
+        if (window.showOpenFilePicker) {
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'btn btn-primary';
+            edit.textContent = 'Open & edit original (.xlsx)';
+            edit.addEventListener('click', () => this.openOriginal());
+            this.uploadArea.prepend(edit);
+        }
         
         // Action buttons
         this.actionBtns = document.querySelectorAll('.action-btn');
@@ -306,6 +323,11 @@ class VoiceExcelApp {
     
     async createSession() {
         try {
+            const previous = sessionStorage.getItem('excelUpload');
+            if (previous) {
+                this.sessionId = previous;
+                return;
+            }
             const response = await fetch('/api/session', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' }
@@ -371,7 +393,7 @@ class VoiceExcelApp {
         
         // Prevent concurrent processing
         if (this.isProcessing) {
-            console.log('Already processing a command');
+            this.showToast('Wait for the current command to finish, then try again.', 'error');
             return;
         }
         
@@ -380,6 +402,7 @@ class VoiceExcelApp {
         this.isProcessing = true;
         
         this.updateStatus('Processing...', 'processing');
+        this.downloadBtn.disabled = true;
         this.commandInput.value = '';
         
         // Show assistant popup with processing state
@@ -398,6 +421,23 @@ class VoiceExcelApp {
             
             const data = await response.json();
             
+            if (this.localFile && data.sheet_info && (!data.sheet_info.autosave ||
+                data.sheet_info.filename !== this.workbookName || data.action === 'new_workbook')) {
+                this.localFile = null;
+                this.showToast('Workbook changed. Direct saving has stopped.', 'error');
+            }
+            if (this.localFile && data.success &&
+                !['read_cell', 'list_sheets', 'help', 'find', 'switch_sheet'].includes(data.action)) {
+                try {
+                    await this.saveOriginal();
+                    data.message += ' Saved to the original file.';
+                } catch (error) {
+                    console.error(error);
+                    this.localFile = null;
+                    data.success = false;
+                    data.message += ' Original file not saved. Use Download Excel to keep your changes.';
+                }
+            }
             // Add to history
             this.addToHistory(command, data.message, data.success);
             
@@ -437,13 +477,65 @@ class VoiceExcelApp {
         }
         
         this.isProcessing = false;
+        this.downloadBtn.disabled = false;
         this.updateStatus('Ready', 'ready');
     }
     
-    async uploadFile(file) {
+    async openOriginal() {
+        if (this.isProcessing) return;
+        try {
+            const [handle] = await window.showOpenFilePicker({
+                types: [{ description: 'Excel workbook', accept: {
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']
+                } }],
+                excludeAcceptAllOption: true
+            });
+            if (!confirm('Commands will overwrite this Excel file automatically. Keep a backup if you need the original. Continue?')) return;
+            if (await handle.requestPermission({mode: 'readwrite'}) !== 'granted') {
+                this.showToast('Write permission is required to edit the original.', 'error');
+                return;
+            }
+            await this.uploadFile(await handle.getFile(), handle);
+        } catch (error) {
+            if (error.name !== 'AbortError') this.showToast('Could not open the original file.', 'error');
+        }
+    }
+
+    async saveOriginal() {
+        const {handle, modified, size} = this.localFile;
+        const response = await fetch('/api/download?session_id=' + this.sessionId, {cache: 'no-store'});
+        if (!response.ok || !response.headers.get('content-type')?.includes('spreadsheetml.sheet')) {
+            throw new Error('Workbook download failed');
+        }
+        const blob = await response.blob();
+        const current = await handle.getFile();
+        if (current.lastModified !== modified || current.size !== size) {
+            throw new Error('File changed outside the app');
+        }
+        const stream = await handle.createWritable();
+        try {
+            await stream.write(blob);
+            await stream.close();
+        } catch (error) {
+            await stream.abort().catch(() => {});
+            throw error;
+        }
+        const saved = await handle.getFile();
+        this.localFile = {handle, modified: saved.lastModified, size: saved.size};
+    }
+
+    async uploadFile(file, handle = null) {
+        this.fileInput.value = '';
+        if (!this.sessionId || this.isProcessing) {
+            this.showToast('Wait until the assistant is ready, then upload again.', 'error');
+            return;
+        }
+        this.isProcessing = true;
+        this.downloadBtn.disabled = true;
         const formData = new FormData();
         formData.append('file', file);
-        formData.append('session_id', this.sessionId);
+        const uploadSession = window.crypto.randomUUID?.() || this.sessionId;
+        formData.append('session_id', uploadSession);
         
         this.updateStatus('Uploading...', 'processing');
         
@@ -456,6 +548,8 @@ class VoiceExcelApp {
             const data = await response.json();
             
             if (data.success) {
+                this.sessionId = uploadSession;
+                this.localFile = handle ? {handle, modified: file.lastModified, size: file.size} : null;
                 this.showToast(data.message, 'success');
                 
                 if (data.data_preview) {
@@ -472,6 +566,9 @@ class VoiceExcelApp {
         } catch (error) {
             console.error('Error uploading file:', error);
             this.showToast('Failed to upload file', 'error');
+        } finally {
+            this.isProcessing = false;
+            this.downloadBtn.disabled = false;
         }
         
         this.updateStatus('Ready', 'ready');
@@ -486,7 +583,7 @@ class VoiceExcelApp {
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = 'workbook.xlsx';
+                a.download = this.workbookName || 'workbook.xlsx';
                 document.body.appendChild(a);
                 a.click();
                 window.URL.revokeObjectURL(url);
@@ -553,6 +650,14 @@ class VoiceExcelApp {
     }
     
     updateSheetTabs(sheetInfo) {
+        if (sheetInfo.autosave) sessionStorage.setItem('excelUpload', this.sessionId);
+        else sessionStorage.removeItem('excelUpload');
+        this.workbookName = sheetInfo.filename;
+        document.getElementById('activeWorkbook').textContent = this.localFile
+            ? `Saving directly to ${this.localFile.handle.name}`
+            : sheetInfo.autosave
+            ? `Commands autosave to a copy of ${this.workbookName}`
+            : '';
         if (!sheetInfo || !sheetInfo.all_sheets) return;
         
         let tabsHtml = '';

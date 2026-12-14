@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Voice-Controlled Excel Assistant | AI-Powered</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='voicexcel.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -24,13 +25,7 @@
         <!-- Header -->
         <header class="header">
             <div class="logo">
-                <div class="logo-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                        <path d="M2 17l10 5 10-5"/>
-                        <path d="M2 12l10 5 10-5"/>
-                    </svg>
-                </div>
+                <img class="logo-icon" src="{{ url_for('static', filename='voicexcel.svg') }}" width="44" height="44" alt="">
                 <div class="logo-text">
                     <span class="logo-title">VoiceXcel</span>
                     <span class="logo-subtitle">AI-Powered Excel Assistant</span>
@@ -136,14 +131,15 @@
 
                 <!-- File Upload Area -->
                 <div class="upload-area" id="uploadArea">
-                    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+                    <input type="file" id="fileInput" accept=".xlsx,.csv" style="display:none;">
                     <label for="fileInput" class="upload-content" id="uploadContent">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                             <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
                         </svg>
-                        <p>Drop an Excel file here or <span class="upload-link">browse</span></p>
-                        <span class="upload-hint">Supports .xlsx, .xls, .csv</span>
+                        <p>Drop a blank or existing workbook here or <span class="upload-link">browse</span></p>
+                        <span class="upload-hint">Upload .xlsx or CSV. Use Download Excel to keep your changes.</span>
                     </label>
+                    <p id="activeWorkbook" role="status"></p>
                 </div>
 
                 <!-- Excel Table Preview -->

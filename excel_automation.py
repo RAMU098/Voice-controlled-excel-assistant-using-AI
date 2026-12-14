@@ -12,8 +12,6 @@ from openpyxl.styles import Font, Fill, PatternFill, Alignment, Border, Side
 from openpyxl.chart import BarChart, PieChart, LineChart, AreaChart, Reference
 from openpyxl.utils import get_column_letter, column_index_from_string
 from openpyxl.formatting.rule import ColorScaleRule, FormulaRule
-from openpyxl.utils.dataframe import dataframe_to_rows
-import pandas as pd
 from config import Config
 
 
@@ -25,6 +23,7 @@ class ExcelAutomation:
     def __init__(self, file_path: Optional[str] = None):
         """Initialize Excel automation with optional file path."""
         self.file_path = file_path
+        self.is_uploaded = False
         self.workbook = None
         self.active_sheet = None
         
@@ -36,6 +35,7 @@ class ExcelAutomation:
     def create_new_workbook(self) -> str:
         """Create a new Excel workbook."""
         self.workbook = Workbook()
+        self.is_uploaded = False
         self.active_sheet = self.workbook.active
         self.active_sheet.title = "Sheet1"
         
@@ -718,6 +718,7 @@ class ExcelAutomation:
             
             # Create DataFrame with string headers to avoid issues
             headers = [str(h) if h is not None else f"Col{i}" for i, h in enumerate(data[0])]
+            import pandas as pd
             df = pd.DataFrame(data[1:], columns=headers)
             col_name = headers[col_idx]
             
@@ -736,6 +737,7 @@ class ExcelAutomation:
                     cell.value = None
             
             # Write back sorted data
+            from openpyxl.utils.dataframe import dataframe_to_rows
             for r_idx, row in enumerate(dataframe_to_rows(df, index=False, header=True), 1):
                 for c_idx, value in enumerate(row, 1):
                     self.active_sheet.cell(row=r_idx, column=c_idx, value=value)
@@ -757,6 +759,7 @@ class ExcelAutomation:
                 return "No data to filter"
             
             # Create DataFrame
+            import pandas as pd
             df = pd.DataFrame(data[1:], columns=data[0])
             col_idx = column_index_from_string(column.upper()) - 1
             col_name = df.columns[col_idx]
@@ -770,6 +773,7 @@ class ExcelAutomation:
                     cell.value = None
             
             # Write back filtered data
+            from openpyxl.utils.dataframe import dataframe_to_rows
             for r_idx, row in enumerate(dataframe_to_rows(df_filtered, index=False, header=True), 1):
                 for c_idx, value in enumerate(row, 1):
                     self.active_sheet.cell(row=r_idx, column=c_idx, value=value)
@@ -791,11 +795,13 @@ class ExcelAutomation:
     def import_csv(self, csv_path: str, start_cell: str = "A1") -> str:
         """Import data from CSV file."""
         try:
+            import pandas as pd
             df = pd.read_csv(csv_path)
             
             start_row = int(re.findall(r'\d+', start_cell)[0])
             start_col = column_index_from_string(re.findall(r'[A-Za-z]+', start_cell)[0])
             
+            from openpyxl.utils.dataframe import dataframe_to_rows
             for r_idx, row in enumerate(dataframe_to_rows(df, index=False, header=True)):
                 for c_idx, value in enumerate(row, 1):
                     self.active_sheet.cell(row=start_row + r_idx, 
@@ -813,6 +819,7 @@ class ExcelAutomation:
             for row in self.active_sheet.iter_rows(values_only=True):
                 data.append(row)
             
+            import pandas as pd
             df = pd.DataFrame(data[1:], columns=data[0])
             df.to_csv(csv_path, index=False)
             
@@ -896,6 +903,8 @@ class ExcelAutomation:
             
             return {
                 "sheet_name": self.active_sheet.title,
+                "filename": os.path.basename(self.file_path),
+                "autosave": self.is_uploaded,
                 "max_row": max_row,
                 "max_column": max_col,
                 "max_column_letter": get_column_letter(max_col) if max_col else "A",

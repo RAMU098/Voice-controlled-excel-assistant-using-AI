@@ -161,18 +161,8 @@ body {
 .logo-icon {
     width: 44px;
     height: 44px;
-    background: linear-gradient(135deg, var(--primary), var(--secondary));
-    border-radius: var(--radius-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    border-radius: 25%;
     box-shadow: var(--shadow-glow);
-}
-
-.logo-icon svg {
-    width: 24px;
-    height: 24px;
-    color: white;
 }
 
 .logo-text {

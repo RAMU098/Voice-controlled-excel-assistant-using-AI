@@ -45,6 +45,11 @@ def allowed_file(filename: str) -> bool:
            filename.rsplit('.', 1)[1].lower() in Config.ALLOWED_EXTENSIONS
 
 
+@app.route('/favicon.ico')
+def favicon():
+    return app.send_static_file('voicexcel.svg')
+
+
 @app.route('/')
 def index():
     """Render the main application page."""
@@ -88,6 +93,10 @@ def process_command():
         
         # Execute the action
         result = execute_action(excel, action, params)
+        if result['success'] and action != 'save' and excel.is_uploaded:
+            saved = excel.save_workbook()
+            if saved.startswith('Error'):
+                result = {'success': False, 'message': saved}
         
         # Generate audio feedback if requested
         audio_data = None
@@ -414,7 +423,7 @@ def execute_action(excel: ExcelAutomation, action: str, params: dict) -> dict:
             message = f"Action '{action}' is not yet implemented."
             success = False
         
-        return {'success': success, 'message': message}
+        return {'success': success and not message.startswith('Error'), 'message': message}
     
     except Exception as e:
         return {'success': False, 'message': f'Error executing action: {str(e)}'}
@@ -434,13 +443,21 @@ def upload_file():
             return jsonify({'success': False, 'message': 'No file selected'})
         
         if file and allowed_file(file.filename):
-            filename = secure_filename(file.filename)
-            filepath = os.path.join(Config.UPLOAD_FOLDER, filename)
+            filename = secure_filename(os.path.splitext(file.filename)[0]) or 'workbook'
+            folder = tempfile.mkdtemp(dir=Config.UPLOAD_FOLDER)
+            excel = ExcelAutomation()
+            csv = file.filename.lower().endswith('.csv')
+            filepath = os.path.join(folder, filename + ('.csv' if csv else '.xlsx'))
             file.save(filepath)
-            
-            # Load the file into Excel instance
-            excel = get_excel_instance(session_id)
-            result = excel.load_workbook(filepath)
+            result = excel.import_csv(filepath) if csv else excel.load_workbook(filepath)
+            if csv and not result.startswith('Error'):
+                result = excel.save_workbook(os.path.join(folder, filename + '.xlsx'))
+            if result.startswith('Error') or excel.active_sheet is None:
+                os.remove(filepath)
+                os.rmdir(folder)
+                return jsonify(success=False, message='Cannot open file. Choose a valid .xlsx or CSV file.'), 400
+            excel.is_uploaded = True
+            excel_instances[session_id] = excel
             
             return jsonify({
                 'success': True,
@@ -449,7 +466,7 @@ def upload_file():
                 'sheet_info': excel.get_sheet_info()
             })
         
-        return jsonify({'success': False, 'message': 'Invalid file type'})
+        return jsonify(success=False, message='Save the workbook as .xlsx or choose a CSV file.'), 400
     
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)})
@@ -463,7 +480,9 @@ def download_file():
         excel = get_excel_instance(session_id)
         
         # Save the current workbook
-        excel.save_workbook()
+        saved = excel.save_workbook()
+        if saved.startswith('Error'):
+            return jsonify(success=False, message=saved), 500
         file_path = excel.get_file_path()
         
         if file_path and os.path.exists(file_path):
@@ -530,7 +549,6 @@ def health_check():
         'status': 'healthy',
         'message': 'Voice-Controlled Excel Assistant is running'
     })
-
 
 
 if __name__ == '__main__':

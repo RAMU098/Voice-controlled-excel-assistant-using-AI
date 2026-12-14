@@ -20,7 +20,7 @@ class Config:
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB max file size
     
     # Allowed Extensions
-    ALLOWED_EXTENSIONS = {'xlsx', 'xls', 'csv'}
+    ALLOWED_EXTENSIONS = {'xlsx', 'csv'}
     
     @classmethod
     def init_folders(cls):
